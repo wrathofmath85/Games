@@ -70,7 +70,7 @@ details summary{cursor:pointer;font-weight:600}
 .foot{margin:20px 0}
 #toasts{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:50;width:min(92vw,420px);pointer-events:none}
 .toast{background:#262c37;border:1px solid var(--line);padding:11px 14px;border-radius:12px;box-shadow:0 8px 24px #0008;font-size:.9rem;animation:pop .2s ease-out;transition:opacity .4s}
-.toast.hit,.toast.sunk{background:#4a1d18;border-color:#d9483b}.toast.win{background:#4b3a10;border-color:#d9a92b}.toast.err{background:#3a1d1d;border-color:#8d3a3a}.toast.round,.toast.award{background:#18362a;border-color:#2b7a57}
+.toast.hit,.toast.sunk{background:#4a1d18;border-color:#d9483b}.toast.win{background:#4b3a10;border-color:#d9a92b}.toast.err{background:#3a1d1d;border-color:#8d3a3a}.toast.turn{background:#3a3219;border-color:#7d6420}.toast.wrong{background:#3a1d1d;border-color:#8d3a3a}.toast.round,.toast.award{background:#18362a;border-color:#2b7a57}
 .toast.out{opacity:0}
 @keyframes pop{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
 /* big screen */
@@ -80,7 +80,26 @@ details summary{cursor:pointer;font-weight:600}
 .boards.screen .grid{max-width:560px;font-size:calc(min(42vw,560px) / var(--n) * .42)}
 .sside h2{text-align:center;font-size:1.6rem}.sside .chips{justify-content:center}
 .log.big li{font-size:1.1rem;text-align:center}
-@media (max-width:640px){.boards,.pcards{grid-template-columns:1fr}.boards .grid{font-size:calc(min(80vw,440px) / var(--n) * .42)}}
+
+.note{background:#1a2333;border:1px solid #2f4466;color:#c9d8f2;border-radius:12px;padding:10px 12px;font-size:.85rem;margin:10px 0}.note a{color:#8fb6ff}
+.turn{border-width:2px}.turn.p1{border-color:#4c8dff}.turn.p2{border-color:#e0904a}.turn.mine{border-color:var(--gold);background:#1f1c12}.turn.waiting{opacity:.9}
+.turnhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}.who{font-size:1.25rem;font-weight:800}
+.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.lvlbtn{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 6px;line-height:1.15;text-align:center}.lvlbtn b{font-size:1.1rem}.lvlbtn small{font-weight:400;color:var(--muted);font-size:.72rem}
+.lvlbtn.l1{border-color:#2b7a57}.lvlbtn.l2{border-color:#b9892a}.lvlbtn.l3{border-color:#b23b31}
+.lvl{display:inline-block;font-size:.78rem;font-weight:700;padding:3px 9px;border-radius:99px;background:#0f131a;border:1px solid var(--line);margin-bottom:6px}
+.lvl.l1{color:#7fe0b0}.lvl.l2{color:#f3cd6e}.lvl.l3{color:#ff9b8f}
+.qtext{font-size:1.25rem;font-weight:600;margin:6px 0 10px;line-height:1.35}.qtext.small-q{font-size:1rem;font-weight:500;color:#cfd6e3}
+.answer{background:#0f131a;border:1px dashed #3b4658;border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.verdict{border-radius:10px;padding:8px 10px;margin:6px 0}.verdict.ok{background:#18362a;color:#9fe3c1}.verdict.no{background:#3a1d1d;color:#ffb3a8}
+.btn.bad{background:#4a1d18;border-color:#b23b31}
+.chip.dim{opacity:.5}
+.pcard.active{outline:2px solid var(--gold)}
+.sside.active h2{color:var(--gold)}
+.screen-turn .turn{max-width:900px;margin:12px auto}.screen-turn .qtext{font-size:clamp(1.4rem,3vw,2.4rem);text-align:center}.screen-turn .who{font-size:1.8rem}
+body.busy{cursor:progress}
+.log .wrong{color:#ffb3a8}.log .turn{color:var(--gold)}.log .pick{color:#cfd6e3}
+@media (max-width:640px){.levels{gap:6px}.lvlbtn small{display:none}.boards,.pcards{grid-template-columns:1fr}.boards .grid{font-size:calc(min(80vw,440px) / var(--n) * .42)}}
 </style>
 </head>
 <body>
@@ -94,20 +113,165 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbw3G6U6HLBtPJKhKRL-ciTX
 // =====================================================
 </script>
 <script>
+// ===== Default question bank: [level, question, answer] =====
+// Level 1 = 1 torpedo (up to ~8th grade), 2 = 2 torpedoes (through college), 3 = 3 torpedoes (select knowledge).
+// The live game reads the "Questions" tab of the Google Sheet; this list only seeds that tab the first time.
+var TB_DEFAULT_QUESTIONS = [
+  [1, 'What is the largest planet in our solar system?', 'Jupiter'],
+  [1, 'How many continents are there?', 'Seven'],
+  [1, 'What gas do plants take in from the air to make food?', 'Carbon dioxide'],
+  [1, 'What is the capital of France?', 'Paris'],
+  [1, 'How many sides does a hexagon have?', 'Six'],
+  [1, 'Who wrote "Romeo and Juliet"?', 'William Shakespeare'],
+  [1, 'At what temperature (°F) does water freeze?', '32°F'],
+  [1, 'What is the longest river in South America?', 'The Amazon'],
+  [1, 'What is 12 × 12?', '144'],
+  [1, 'Which planet is known as the Red Planet?', 'Mars'],
+  [1, 'What is the hardest natural substance?', 'Diamond'],
+  [1, 'Who was the first President of the United States?', 'George Washington'],
+  [1, 'How many legs does a spider have?', 'Eight'],
+  [1, 'What is the largest ocean on Earth?', 'The Pacific Ocean'],
+  [1, 'What is the chemical formula for water?', 'H₂O'],
+  [1, 'In what year did Columbus first reach the Americas?', '1492'],
+  [1, 'What is the square root of 81?', '9'],
+  [1, 'Which organ pumps blood through the body?', 'The heart'],
+  [1, 'How many players does one soccer team have on the field at a time?', '11'],
+  [1, 'Which state is nicknamed the Hoosier State?', 'Indiana'],
+  [1, 'What is the smallest prime number?', '2'],
+  [1, 'What is the main language spoken in Brazil?', 'Portuguese'],
+  [1, 'How many days are in a leap year?', '366'],
+  [1, 'Which musical instrument usually has 88 keys?', 'Piano'],
+  [1, 'What is the largest animal on Earth?', 'Blue whale'],
+  [1, 'What is the capital of Japan?', 'Tokyo'],
+  [1, 'How many minutes are in 3 hours?', '180'],
+  [1, 'Which U.S. document begins with "We the People"?', 'The Constitution'],
+  [1, 'What insect makes honey?', 'The honeybee'],
+  [1, 'At what temperature (°C) does water boil at sea level?', '100°C'],
+  [1, 'Who painted the Mona Lisa?', 'Leonardo da Vinci'],
+  [1, 'What is the tallest mountain in the world above sea level?', 'Mount Everest'],
+  [1, 'How many stripes are on the U.S. flag?', '13'],
+  [1, 'What is the plural of "mouse"?', 'Mice'],
+  [1, 'What sport is played at Wimbledon?', 'Tennis'],
+  [1, 'Which planet is closest to the Sun?', 'Mercury'],
+  [1, 'What is 25% of 200?', '50'],
+  [1, 'What is the capital of Canada?', 'Ottawa'],
+  [1, 'In which country are the Great Pyramids of Giza?', 'Egypt'],
+  [1, 'What is the only mammal capable of true flight?', 'The bat'],
+  [1, 'How many sides does an octagon have?', 'Eight'],
+  [1, 'What is the opposite of "ancient"?', 'Modern'],
+  [1, 'What color do you get when you mix blue and yellow paint?', 'Green'],
+  [1, 'What do you call a baby kangaroo?', 'A joey'],
+  [1, 'How many hours are in two days?', '48'],
+
+  [2, 'Which organelle produces most of a cell\'s energy (ATP)?', 'The mitochondrion'],
+  [2, 'Who wrote the novel "1984"?', 'George Orwell'],
+  [2, 'What is the derivative of sin(x)?', 'cos(x)'],
+  [2, 'In what year did the Berlin Wall fall?', '1989'],
+  [2, 'What is the chemical symbol for gold?', 'Au'],
+  [2, 'Which economist wrote "The Wealth of Nations"?', 'Adam Smith'],
+  [2, 'What is the capital of Australia?', 'Canberra'],
+  [2, 'Who developed the theory of general relativity?', 'Albert Einstein'],
+  [2, 'Which treaty formally ended World War I with Germany?', 'The Treaty of Versailles'],
+  [2, 'What is the most abundant gas in Earth\'s atmosphere?', 'Nitrogen'],
+  [2, 'Who painted the ceiling of the Sistine Chapel?', 'Michelangelo'],
+  [2, 'What is the largest organ of the human body?', 'The skin'],
+  [2, 'Which Greek philosopher wrote "The Republic"?', 'Plato'],
+  [2, 'Which constitutional amendment abolished slavery in the U.S.?', 'The 13th Amendment'],
+  [2, 'What is the SI unit of electrical resistance?', 'The ohm'],
+  [2, 'In what year did Apollo 11 land on the Moon?', '1969'],
+  [2, 'What is the capital of Turkey?', 'Ankara'],
+  [2, 'Who composed "The Four Seasons"?', 'Antonio Vivaldi'],
+  [2, 'What type of cell division produces two identical daughter cells?', 'Mitosis'],
+  [2, 'What is the longest bone in the human body?', 'The femur'],
+  [2, 'Who wrote "Pride and Prejudice"?', 'Jane Austen'],
+  [2, 'What is the sum of the interior angles of a hexagon?', '720°'],
+  [2, 'Who was U.S. President at the time of the Louisiana Purchase?', 'Thomas Jefferson'],
+  [2, 'Which element has atomic number 6?', 'Carbon'],
+  [2, 'What is the smallest country in the world by area?', 'Vatican City'],
+  [2, 'What does APR stand for in lending?', 'Annual Percentage Rate'],
+  [2, 'Which astronomer put the Sun at the center of the universe in "On the Revolutions of the Heavenly Spheres"?', 'Nicolaus Copernicus'],
+  [2, 'What is a word that reads the same forward and backward called?', 'A palindrome'],
+  [2, 'Which blood type is the universal red-cell donor?', 'O negative'],
+  [2, 'Who wrote "The Great Gatsby"?', 'F. Scott Fitzgerald'],
+  [2, 'What is 2 to the 10th power?', '1,024'],
+  [2, 'Which 1863 battle is often called the turning point of the U.S. Civil War?', 'Gettysburg'],
+  [2, 'Which mountain range is traditionally considered the border between Europe and Asia?', 'The Ural Mountains'],
+  [2, 'What does DNA stand for?', 'Deoxyribonucleic acid'],
+  [2, 'Who wrote "Crime and Punishment"?', 'Fyodor Dostoevsky'],
+  [2, 'In what year did the Titanic sink?', '1912'],
+  [2, 'Which country gave the Statue of Liberty to the United States?', 'France'],
+  [2, 'What does the winner of the Indianapolis 500 traditionally drink in Victory Lane?', 'Milk'],
+  [2, 'Who discovered penicillin in 1928?', 'Alexander Fleming'],
+  [2, 'What was New York City called when it was a Dutch colony?', 'New Amsterdam'],
+  [2, 'Which ancient city was said to have the Hanging Gardens?', 'Babylon'],
+  [2, 'Who is the longest-reigning British monarch?', 'Queen Elizabeth II'],
+  [2, 'What is the capital of Spain?', 'Madrid'],
+  [2, 'What is the name of the supercontinent that existed about 300 million years ago?', 'Pangaea'],
+  [2, 'What is the main component of natural gas?', 'Methane'],
+  [2, 'Who wrote "The Odyssey"?', 'Homer'],
+
+  [3, 'What is the only letter that does not appear in any U.S. state name?', 'Q'],
+  [3, 'What is the capital of Burkina Faso?', 'Ouagadougou'],
+  [3, 'Which metal has the highest melting point?', 'Tungsten'],
+  [3, 'Who was the first U.S. President to serve two non-consecutive terms?', 'Grover Cleveland'],
+  [3, 'What is the smallest bone in the human body?', 'The stapes (in the middle ear)'],
+  [3, 'In what year was the Magna Carta sealed?', '1215'],
+  [3, 'Which chess opening begins 1. e4 c5?', 'The Sicilian Defense'],
+  [3, 'In Euler\'s identity, e^(iπ) + 1 equals what?', '0'],
+  [3, 'Who was the Roman emperor when Mount Vesuvius erupted in 79 AD?', 'Titus'],
+  [3, 'What is the deepest known point in Earth\'s oceans called?', 'The Challenger Deep (Mariana Trench)'],
+  [3, 'Which player won the tennis "Golden Slam" (all four majors plus Olympic gold) in 1988?', 'Steffi Graf'],
+  [3, 'Which country has the only national flag that is not a rectangle or square?', 'Nepal'],
+  [3, 'What is the chemical symbol for tungsten?', 'W'],
+  [3, 'What is the traditional date for the fall of the Western Roman Empire?', '476 AD'],
+  [3, 'Which planet has a day that is longer than its year?', 'Venus'],
+  [3, 'In actuarial notation, what symbol is the probability that a person aged x dies within one year?', 'qₓ (q sub x)'],
+  [3, 'What is the national animal of Scotland?', 'The unicorn'],
+  [3, 'Who composed the four-opera cycle "The Ring of the Nibelung"?', 'Richard Wagner'],
+  [3, 'What is the largest moon in the solar system?', 'Ganymede (Jupiter)'],
+  [3, 'What is the only U.S. state whose name has one syllable?', 'Maine'],
+  [3, 'Who wrote "One Hundred Years of Solitude"?', 'Gabriel García Márquez'],
+  [3, 'Which 1494 treaty divided newly discovered lands between Spain and Portugal?', 'The Treaty of Tordesillas'],
+  [3, 'Who is the only person to win Nobel Prizes in two different sciences?', 'Marie Curie (Physics and Chemistry)'],
+  [3, 'In what year was the first Indianapolis 500 held?', '1911'],
+  [3, 'What is the famous "taxicab number" from Hardy and Ramanujan?', '1729'],
+  [3, 'What is a group of crows called?', 'A murder'],
+  [3, 'Which noble gas gets its name from the Greek word for "stranger"?', 'Xenon'],
+  [3, 'Who painted "The Garden of Earthly Delights"?', 'Hieronymus Bosch'],
+  [3, 'Counting overseas territories, which country spans the most time zones?', 'France'],
+  [3, 'What is the sum of the whole numbers from 1 to 100?', '5,050'],
+  [3, 'Which man won five consecutive Wimbledon singles titles from 1976 to 1980?', 'Björn Borg'],
+  [3, 'Which U.S. President\'s portrait is on the $100,000 gold certificate?', 'Woodrow Wilson'],
+  [3, 'What is the largest desert in the world, counting polar deserts?', 'Antarctica'],
+  [3, 'Which Shakespeare play opens with "Now is the winter of our discontent"?', 'Richard III'],
+  [3, 'What is the Mohs hardness of talc?', '1'],
+  [3, 'Which element has the symbol Sb?', 'Antimony'],
+  [3, 'What is the capital of Mongolia?', 'Ulaanbaatar'],
+  [3, 'Which body of water is the world\'s largest lake by surface area?', 'The Caspian Sea'],
+  [3, 'Who was the first person to reach the South Pole, in 1911?', 'Roald Amundsen'],
+  [3, 'What is the term for the fear of long words?', 'Hippopotomonstrosesquippedaliophobia'],
+  [3, 'In what year did the Chicago Cubs end their 108-year World Series drought?', '2016'],
+  [3, 'Which Byzantine emperor ordered the building of the Hagia Sophia that stands today?', 'Justinian I'],
+  [3, 'What is the speed of sound in air at about 20°C, in meters per second (within 10)?', 'About 343 m/s']
+];
+
 // ===== Trivia Battleship — shared game rules (used by the website AND the Apps Script backend) =====
 var TB_PRESETS = {
   small:  { label: 'Quick (6×6, 3 ships)',     size: 6,  fleet: [{name:'Cruiser',len:3},{name:'Submarine',len:3},{name:'Destroyer',len:2}] },
   medium: { label: 'Standard (8×8, 4 ships)',  size: 8,  fleet: [{name:'Battleship',len:4},{name:'Cruiser',len:3},{name:'Submarine',len:3},{name:'Destroyer',len:2}] },
   large:  { label: 'Long (10×10, 5 ships)',    size: 10, fleet: [{name:'Carrier',len:5},{name:'Battleship',len:4},{name:'Cruiser',len:3},{name:'Submarine',len:3},{name:'Destroyer',len:2}] }
 };
+var TB_LEVELS = { 1: 'Easy', 2: 'Hard', 3: 'Expert' };
+var TB_START_RADAR = 1;
 
 function tbOther(p) { return p === 'p1' ? 'p2' : 'p1'; }
 function tbKey(r, c) { return r + ',' + c; }
 function tbLabel(r, c) { return String.fromCharCode(65 + r) + (c + 1); }
 function tbErr(msg) { var e = new Error(msg); e.tb = true; throw e; }
+function tbTorps(n) { return n + ' torpedo' + (n === 1 ? '' : 'es'); }
 
 function tbNewPlayer(name) {
-  return { name: name, ready: false, ships: [], ammo: 0, radar: 0, relocate: 0, shots: {}, scans: [], correct: 0 };
+  return { name: name, ready: false, ships: [], ammo: 0, radar: TB_START_RADAR, shots: {}, scans: [], correct: 0, asked: 0 };
 }
 
 function tbNewGame(code, presetId, n1, n2, rev) {
@@ -116,7 +280,8 @@ function tbNewGame(code, presetId, n1, n2, rev) {
     code: code, preset: TB_PRESETS[presetId] ? presetId : 'medium', size: p.size, fleet: p.fleet,
     phase: 'setup', winner: null,
     players: { p1: tbNewPlayer(n1 || 'Player 1'), p2: tbNewPlayer(n2 || 'Player 2') },
-    q: { n: 1, text: '', hard: false },
+    q: { n: 1 },
+    turn: null, usedQ: [],
     log: [], rev: rev || 1, created: Date.now()
   };
 }
@@ -124,6 +289,19 @@ function tbNewGame(code, presetId, n1, n2, rev) {
 function tbLog(s, msg, kind, who) {
   s.log.push({ id: s.rev, t: Date.now(), msg: msg, kind: kind || 'info', who: who || null });
   while (s.log.length > 30) s.log.shift();
+}
+
+// Pick a random unused question of the given level. bank items: {id, level, q, a}
+function tbPickQuestion(bank, level, used) {
+  var all = bank.filter(function (x) { return Number(x.level) === Number(level); });
+  if (!all.length) tbErr('No level ' + level + ' questions in the question bank.');
+  var fresh = all.filter(function (x) { return (used || []).indexOf(String(x.id)) < 0; });
+  var pool = fresh.length ? fresh : all;
+  var pick = pool[Math.floor(Math.random() * pool.length)];
+  return { id: String(pick.id), text: String(pick.q), answer: String(pick.a) };
+}
+function tbBankFromDefaults() {
+  return TB_DEFAULT_QUESTIONS.map(function (x, i) { return { id: 'Q' + (i + 1), level: x[0], q: x[1], a: x[2] }; });
 }
 
 function tbLineOk(cells, size) {
@@ -154,7 +332,13 @@ function tbValidateFleet(ships, size, fleet) {
   });
 }
 
-function tbPlayerName(s, p) { return s.players[p].name; }
+function tbNeedTurn(s, a, step) {
+  if (s.phase !== 'battle' || !s.turn) tbErr('The battle has not started.');
+  if (a.player && a.player !== s.turn.player) tbErr("It's not your turn — " + s.players[s.turn.player].name + ' is up.');
+  if (step && s.turn.step !== step) {
+    tbErr(step === 'pick' ? 'A question is already in play.' : step === 'question' ? 'There is no question waiting to be judged.' : 'Wait until the host marks your answer.');
+  }
+}
 
 function tbApply(s, a) {
   if (!a || !a.type) tbErr('Bad action.');
@@ -201,44 +385,71 @@ function tbApply(s, a) {
     case 'start': {
       if (s.phase !== 'setup') tbErr('Battle already started.');
       if (!s.players.p1.ready || !s.players.p2.ready) tbErr('Both players must lock in their fleets first.');
+      var first = a.first === 'p2' ? 'p2' : a.first === 'random' ? (Math.random() < 0.5 ? 'p1' : 'p2') : 'p1';
       s.phase = 'battle';
-      tbLog(s, 'Battle stations! Answer questions to earn shots.', 'system');
+      s.turn = { player: first, step: 'pick' };
+      tbLog(s, 'Battle stations! ' + s.players[first].name + ' goes first.', 'system');
       break;
     }
-    case 'setQ': {
-      s.q.text = String(a.text || '').slice(0, 400);
-      s.q.hard = !!a.hard;
+    case 'pickLevel': {
+      tbNeedTurn(s, a, null);
+      var lvl = Number(a.level);
+      if (!TB_LEVELS[lvl]) tbErr('Pick 1, 2 or 3 torpedoes.');
+      var reroll = s.turn.step === 'question';
+      if (s.turn.step !== 'pick' && !reroll) tbErr('A question was already answered this turn.');
+      if (reroll && a.player) tbErr('Only the host can swap the question.');
+      if (!a.q || !a.q.text) tbErr('Could not load a question.');
+      var cur = s.players[s.turn.player];
+      if (!reroll) cur.asked++;
+      s.turn.step = 'question'; s.turn.level = lvl;
+      s.turn.qid = a.q.id; s.turn.question = a.q.text; s.turn.answer = a.q.answer; s.turn.correct = null;
+      if (s.usedQ.indexOf(a.q.id) < 0) s.usedQ.push(a.q.id);
+      if (s.usedQ.length > 400) s.usedQ = s.usedQ.slice(-400);
+      tbLog(s, cur.name + (reroll ? ' gets a new ' : ' picked a ') + lvl + '-torpedo question.', 'pick', s.turn.player);
       break;
     }
-    case 'round': {
-      if (s.phase !== 'battle') tbErr('Start the battle first.');
-      var n = s.q.hard || a.hard ? 3 : 1;
-      var who = a.result === 'both' ? ['p1', 'p2'] : (a.result === 'p1' || a.result === 'p2') ? [a.result] : [];
-      who.forEach(function (k) { s.players[k].ammo += n; s.players[k].correct++; });
-      var shotTxt = n === 1 ? '1 shot' : n + ' shots';
-      var msg = 'Q' + s.q.n + ': ' + (who.length === 2 ? 'Both correct — each fires ' + shotTxt + '!'
-        : who.length === 1 ? s.players[who[0]].name + ' got it — ' + shotTxt + '!' : 'Nobody got it. No shots.');
-      tbLog(s, msg, 'round');
-      s.q.n++; s.q.text = ''; s.q.hard = false;
+    case 'judge': {
+      tbNeedTurn(s, a, 'question');
+      if (a.player) tbErr('Only the host can mark answers.');
+      var who = s.players[s.turn.player];
+      s.turn.correct = !!a.correct;
+      s.turn.step = 'act';
+      if (a.correct) {
+        who.ammo += s.turn.level; who.correct++;
+        tbLog(s, who.name + ' got it right — ' + tbTorps(s.turn.level) + ' loaded!', 'round', s.turn.player);
+      } else {
+        tbLog(s, who.name + ' missed it. The answer was: ' + s.turn.answer, 'wrong', s.turn.player);
+      }
+      break;
+    }
+    case 'endTurn': {
+      tbNeedTurn(s, a, null);
+      if (s.turn.step !== 'act' && !a.force) tbErr('Answer the question first.');
+      if (a.player && s.players[s.turn.player].ammo > 0) tbErr('Fire all your torpedoes before ending your turn.');
+      var next = tbOther(s.turn.player);
+      tbLog(s, s.players[s.turn.player].name + ' ended their turn. ' + s.players[next].name + ' is up!', 'turn');
+      s.turn = { player: next, step: 'pick' };
+      s.q.n++;
       break;
     }
     case 'award': {
       if (s.phase === 'over') tbErr('Game is over.');
       var parts = [];
-      ['ammo', 'radar', 'relocate'].forEach(function (f) {
+      ['ammo', 'radar'].forEach(function (f) {
         var d = Math.round(Number(a[f]) || 0);
         if (!d) return;
         var before = me[f];
         me[f] = Math.max(0, me[f] + d);
         var real = me[f] - before;
-        if (real) parts.push((real > 0 ? '+' : '') + real + ' ' + (f === 'ammo' ? (Math.abs(real) === 1 ? 'shot' : 'shots') : f === 'radar' ? 'radar scan' : 'relocation'));
+        if (real) parts.push((real > 0 ? '+' : '−') + Math.abs(real) + (f === 'ammo' ? (Math.abs(real) === 1 ? ' torpedo' : ' torpedoes') : ' radar'));
       });
-      if (parts.length) tbLog(s, me.name + ': ' + parts.join(', ') + (a.reason ? ' (' + String(a.reason).slice(0, 40) + ')' : ''), 'award', P);
+      if (parts.length) tbLog(s, 'Host bonus for ' + me.name + ': ' + parts.join(', '), 'award', P);
       break;
     }
     case 'fire': {
-      if (s.phase !== 'battle') tbErr('Not in battle.');
-      if (me.ammo < 1) tbErr('No shots left — answer a question!');
+      tbNeedTurn(s, a, 'act');
+      if (!P) tbErr('Unknown player.');
+      if (me.ammo < 1) tbErr('No torpedoes loaded.');
       var r = a.r, c = a.c;
       if (!(r >= 0 && c >= 0 && r < s.size && c < s.size)) tbErr('Off the board.');
       var k = tbKey(r, c);
@@ -266,8 +477,9 @@ function tbApply(s, a) {
       break;
     }
     case 'radar': {
-      if (s.phase !== 'battle') tbErr('Not in battle.');
-      if (me.radar < 1) tbErr('No radar scans available.');
+      tbNeedTurn(s, a, 'act');
+      if (!P) tbErr('Unknown player.');
+      if (me.radar < 1) tbErr('No radar scans left.');
       var rr = a.r, rc = a.c;
       if (!(rr >= 0 && rc >= 0 && rr < s.size && rc < s.size)) tbErr('Off the board.');
       var cnt = 0;
@@ -281,24 +493,9 @@ function tbApply(s, a) {
       tbLog(s, me.name + ' ran a radar scan around ' + tbLabel(rr, rc) + '.', 'radar', P);
       break;
     }
-    case 'relocate': {
-      if (s.phase !== 'battle') tbErr('Not in battle.');
-      if (me.relocate < 1) tbErr('No relocations available.');
-      var sh = me.ships[a.ship];
-      if (!sh) tbErr('Pick a ship.');
-      if (sh.sunk) tbErr('Sunk ships cannot move.');
-      if (!Array.isArray(a.cells) || a.cells.length !== sh.len || !tbLineOk(a.cells, s.size)) tbErr('That position does not fit.');
-      var taken = {};
-      me.ships.forEach(function (o, i) { if (i !== a.ship) o.cells.forEach(function (cc) { taken[tbKey(cc[0], cc[1])] = 1; }); });
-      a.cells.forEach(function (cc) { if (taken[tbKey(cc[0], cc[1])]) tbErr('Ships cannot overlap.'); });
-      sh.cells = a.cells.map(function (cc) { return [cc[0], cc[1]]; });
-      sh.moved = true;
-      me.relocate--;
-      tbLog(s, me.name + ' relocated a ship! Old hit markers may now be stale.', 'relocate', P);
-      break;
-    }
     case 'reset': {
       var fresh = tbNewGame(s.code, s.preset, s.players.p1.name, s.players.p2.name, s.rev + 1);
+      fresh.usedQ = s.usedQ || [];
       tbLog(fresh, 'Rematch! Place your ships.', 'system');
       return fresh;
     }
@@ -307,7 +504,10 @@ function tbApply(s, a) {
   return s;
 }
 
-// What each role is allowed to see. Players never receive the opponent's un-sunk ship positions.
+// What each role may see.
+//  host    = private admin: everything.
+//  console = shared admin screen, screen = big screen: no un-sunk ship positions, answer hidden until judged.
+//  p1 / p2 = players: own fleet only, answer hidden until judged.
 function tbView(s, role) {
   if (!s) return null;
   var v = JSON.parse(JSON.stringify(s));
@@ -316,12 +516,14 @@ function tbView(s, role) {
     pl.shipsLeft = pl.ships.filter(function (x) { return !x.sunk; }).length;
     pl.shipsTotal = v.fleet.length;
   });
+  delete v.usedQ;
   if (role === 'host') return v;
+  if (v.turn && v.turn.step === 'question') delete v.turn.answer;
   ['p1', 'p2'].forEach(function (k) {
     if (role === k) return;
     var pl = v.players[k];
     pl.ships = pl.ships.filter(function (x) { return x.sunk; });
-    pl.scans = pl.scans.map(function (x) { return { r: x.r, c: x.c }; });
+    if (role === 'p1' || role === 'p2') pl.scans = pl.scans.map(function (x) { return { r: x.r, c: x.c }; });
   });
   return v;
 }
@@ -333,6 +535,12 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const LOCAL = !API_URL;
 const X = '<span class="x">✕</span>', DOT = '<span class="dot"></span>';
+const LEVEL_INFO = {
+  1: { name: 'Easy', desc: 'Grade-school level', icon: '🎯' },
+  2: { name: 'Hard', desc: 'Up through college level', icon: '🎯🎯' },
+  3: { name: 'Expert', desc: 'Select knowledge', icon: '🎯🎯🎯' }
+};
+const torps = n => n + ' torpedo' + (n === 1 ? '' : 'es');
 
 // ---------- storage: Apps Script backend, or this-device test mode ----------
 const mem = {};
@@ -342,8 +550,10 @@ const Store = LOCAL ? {
   async get(code, role) { const raw = lsGet('tb_game_' + code); return tbView(raw ? JSON.parse(raw) : null, role); },
   async act(code, role, action) {
     const raw = lsGet('tb_game_' + code);
+    const before = raw ? JSON.parse(raw) : null;
     if (action.type === 'create') action.code = code;
-    const s = tbApply(raw ? JSON.parse(raw) : null, action);
+    if (action.type === 'pickLevel' && before) action.q = tbPickQuestion(tbBankFromDefaults(), action.level, before.usedQ);
+    const s = tbApply(before, action);
     lsSet('tb_game_' + code, JSON.stringify(s));
     return tbView(s, role);
   }
@@ -362,27 +572,30 @@ const Store = LOCAL ? {
 
 // ---------- app state ----------
 function parseRoute() {
-  const m = location.hash.match(/^#\/(host|p1|p2|screen)\/([A-Za-z0-9]{3,8})/);
+  const m = location.hash.match(/^#\/(host|console|p1|p2|screen)\/([A-Za-z0-9]{3,8})/);
   return m ? { view: m[1], code: m[2].toUpperCase() } : { view: 'landing', code: null };
 }
 let route = parseRoute();
-let game = null, lastRev = -1, lastLogId = null, notFound = false, pending = false, pollBusy = false;
+let game = null, lastRev = -1, lastLogId = null, notFound = false, pending = false, pollBusy = false, busy = false;
 let ui, place;
 function resetLocal() {
   game = null; lastRev = -1; lastLogId = null; notFound = false; place = null;
-  ui = { mode: 'fire', sel: null, moveShip: null, moveVert: false, movePos: null, confirmReset: false };
+  ui = { mode: 'fire', sel: null, confirmReset: false };
 }
 resetLocal();
 
 const isPlayer = () => route.view === 'p1' || route.view === 'p2';
+const isAdmin = () => route.view === 'host' || route.view === 'console';
 const PN = p => game.players[p].name;
 
 let chain = Promise.resolve();
 function act(a) {
-  if (isPlayer() && !a.player) a.player = route.view;
+  if (isPlayer() && !a.player && a.type !== 'judge') a.player = route.view;
+  busy = true; render();
   chain = chain.then(async () => {
     try { const s = await Store.act(route.code, route.view, a); if (s) setGame(s); }
     catch (e) { toast(e.message || String(e), 'err'); }
+    busy = false; render();
   });
   return chain;
 }
@@ -395,15 +608,19 @@ function setGame(s) {
     const opp = isPlayer() ? tbOther(route.view) : null;
     fresh.forEach(l => {
       toast(l.msg, l.kind);
-      if (opp && l.who === opp && (l.kind === 'hit' || l.kind === 'sunk' || l.kind === 'win') && navigator.vibrate) navigator.vibrate(250);
+      if (isPlayer() && navigator.vibrate) {
+        if (opp && l.who === opp && (l.kind === 'hit' || l.kind === 'sunk' || l.kind === 'win')) navigator.vibrate(250);
+        if (l.kind === 'turn' && s.turn && s.turn.player === route.view) navigator.vibrate([80, 60, 80]);
+      }
     });
     lastLogId = maxId;
   }
   if (game && game.preset !== s.preset) place = null;
+  const prevTurn = game && game.turn ? game.turn.player + game.turn.step : '';
   game = s; lastRev = s.rev; notFound = false;
+  if (!s.turn || prevTurn !== s.turn.player + s.turn.step) ui.sel = null;
   const me = isPlayer() ? s.players[route.view] : null;
   if (me && ui.mode === 'radar' && me.radar < 1) { ui.mode = 'fire'; ui.sel = null; }
-  if (me && ui.mode === 'move' && me.relocate < 1) { ui.mode = 'fire'; ui.moveShip = null; ui.movePos = null; }
   render();
 }
 
@@ -452,15 +669,13 @@ function shipMap(pl) {
   return m;
 }
 // A player's own fleet, with the opponent's shots on it
-function fleetCellFn(pl, incoming, extra) {
+function fleetCellFn(pl, incoming) {
   const at = shipMap(pl);
   return (r, c) => {
     const k = tbKey(r, c), s = at[k], shot = incoming[k];
     let cls = s ? (s.sh.sunk ? 'ship sunk' : 'ship') : 'w', html = '';
     if (s && s.sh.hits.indexOf(s.j) >= 0) html = X;
-    else if (shot === 'hit') { html = X; cls += ' stale'; }
     else if (shot === 'miss') html = DOT;
-    if (extra) { const e = extra(r, c); if (e) cls += ' ' + e; }
     return { cls, html };
   };
 }
@@ -528,25 +743,26 @@ function render(force) {
   else if (!game) html = `<div class="card center"><h2>${notFound ? 'Game ' + esc(route.code) + ' not found yet' : 'Connecting…'}</h2>
       <p class="muted">${notFound ? 'Double-check the code, or wait for the host to create it. This page keeps checking.' : 'Loading game ' + esc(route.code) + '…'}</p>
       <a class="btn ghost" href="#/">Back</a></div>`;
-  else if (route.view === 'host') html = hostHTML();
+  else if (isAdmin()) html = adminHTML(route.view === 'console');
   else if (route.view === 'screen') html = screenHTML();
   else html = playerHTML();
   $('#app').innerHTML = testBar() + html;
-  document.body.className = 'view-' + route.view;
+  document.body.className = 'view-' + route.view + (busy ? ' busy' : '');
 }
 document.addEventListener('focusout', () => setTimeout(() => { if (pending) render(); }, 300));
 
 function testBar() {
   if (!LOCAL) return '';
   const c = route.code;
-  const links = c ? ['host', 'p1', 'p2', 'screen'].map(v =>
-    `<a href="#/${v}/${c}" class="${route.view === v ? 'on' : ''}">${v === 'host' ? 'Host' : v === 'screen' ? 'Screen' : game ? esc(PN(v)) : v.toUpperCase()}</a>`).join('') : '';
+  const names = { host: 'Admin', console: 'Shared admin', screen: 'Screen' };
+  const links = c ? ['host', 'console', 'p1', 'p2', 'screen'].map(v =>
+    `<a href="#/${v}/${c}" class="${route.view === v ? 'on' : ''}">${names[v] || (game ? esc(PN(v)) : v.toUpperCase())}</a>`).join('') : '';
   return `<nav class="testbar"><span>🧪 Test mode: no backend connected, so this only syncs on this device.</span>${links ? `<span class="tabs">${links}</span>` : ''}</nav>`;
 }
 
 function landingHTML() {
   const opts = Object.keys(TB_PRESETS).map(k => `<option value="${k}" ${k === 'medium' ? 'selected' : ''}>${TB_PRESETS[k].label}</option>`).join('');
-  return `<header class="hero"><div class="logo">⚓</div><h1>Trivia Battleship</h1><p class="muted">Answer right, earn shots, sink their fleet.</p></header>
+  return `<header class="hero"><div class="logo">⚓</div><h1>Trivia Battleship</h1><p class="muted">Take turns answering questions. Harder questions load more torpedoes.</p></header>
   <section class="card"><h2>Host a game</h2>
     <div class="two"><label>Player 1<input id="n1" placeholder="Player 1" maxlength="20"></label><label>Player 2<input id="n2" placeholder="Player 2" maxlength="20"></label></div>
     <label>Board<select id="presetNew">${opts}</select></label>
@@ -558,8 +774,8 @@ function landingHTML() {
 }
 
 function statChips(pl, showLeft) {
-  return `<div class="chips"><span class="chip ammo ${pl.ammo ? 'live' : ''}">🎯 ${pl.ammo} shot${pl.ammo === 1 ? '' : 's'}</span>
-    ${pl.radar ? `<span class="chip">📡 ${pl.radar} radar</span>` : ''}${pl.relocate ? `<span class="chip">🔧 ${pl.relocate} relocate</span>` : ''}
+  return `<div class="chips"><span class="chip ammo ${pl.ammo ? 'live' : ''}">🎯 ${torps(pl.ammo)}</span>
+    <span class="chip ${pl.radar ? '' : 'dim'}">📡 ${pl.radar} radar</span>
     ${showLeft ? `<span class="chip">🚢 ${pl.shipsLeft}/${pl.shipsTotal} afloat</span>` : ''}</div>`;
 }
 function logHTML(n) {
@@ -572,61 +788,88 @@ function winnerBanner(perspective) {
   const txt = perspective ? (w === perspective ? '🏆 Victory! You sank the whole fleet.' : '💥 Your fleet has been sunk. ' + esc(PN(w)) + ' wins.') : '🏆 ' + esc(PN(w)) + ' wins!';
   return `<div class="banner win">${txt}</div>`;
 }
+function levelTag(l) { return `<span class="lvl l${l}">${LEVEL_INFO[l].icon} ${l}-torpedo · ${LEVEL_INFO[l].name}</span>`; }
 
-// ---- host ----
-function hostHTML() {
+// The turn panel, shared by both admin screens and the big screen.
+//   mode: 'host' (private: shows answer), 'console' (shared: answer hidden until judged), 'screen' (no buttons)
+function turnHTML(mode) {
+  const g = game, t = g.turn;
+  if (!t || g.phase !== 'battle') return '';
+  const P = t.player, cur = g.players[P], btns = mode !== 'screen';
+  let h = `<section class="card turn ${P}"><div class="turnhead"><span class="who">${esc(cur.name)}'s turn</span><span class="muted small">Turn ${g.q.n}</span></div>`;
+  if (t.step === 'pick') {
+    h += `<p class="muted">${esc(cur.name)} is choosing a question: 1, 2 or 3 torpedoes.</p>`;
+    if (btns) h += `<div class="levels">${[1, 2, 3].map(l => `<button class="btn lvlbtn l${l}" data-act="pick" data-l="${l}"><b>${LEVEL_INFO[l].icon}</b><span>${l} torpedo${l > 1 ? 'es' : ''}</span><small>${LEVEL_INFO[l].desc}</small></button>`).join('')}</div>
+      <p class="muted small center">Tap a level to pick for them, or let them pick on their phone.</p>`;
+  } else if (t.step === 'question') {
+    h += `${levelTag(t.level)}<div class="qtext">${esc(t.question)}</div>`;
+    if (mode === 'host') h += `<div class="answer">Answer: <b>${esc(t.answer)}</b></div>`;
+    else if (mode === 'console') h += `<div class="answer muted">Answer stays hidden on this screen until you mark it.</div>`;
+    if (btns) h += `<div class="results">
+        <button class="btn good" data-act="judge" data-v="1">✓ Correct (+${torps(t.level)})</button>
+        <button class="btn bad" data-act="judge" data-v="0">✗ Wrong</button></div>
+      <button class="btn ghost sm wide" data-act="reroll">↻ Swap for a different ${t.level}-torpedo question</button>`;
+  } else {
+    h += `${levelTag(t.level)}<div class="qtext small-q">${esc(t.question)}</div>
+      <div class="verdict ${t.correct ? 'ok' : 'no'}">${t.correct ? '✓ Correct!' : '✗ Wrong.'} Answer: <b>${esc(t.answer)}</b></div>
+      <p>${cur.ammo ? `${esc(cur.name)} has <b>${torps(cur.ammo)}</b> to fire` : `${esc(cur.name)} has no torpedoes left`}${cur.radar ? ` and ${cur.radar} radar scan${cur.radar > 1 ? 's' : ''}` : ''}. They fire from their phone, then end their turn.</p>`;
+    if (btns) h += `<button class="btn ${cur.ammo ? 'ghost' : 'primary'} wide" data-act="forceEnd">${cur.ammo ? `Skip ahead (forfeits ${torps(cur.ammo)} this turn) → ` : 'End turn → '}${esc(g.players[tbOther(P)].name)}</button>`;
+  }
+  return h + '</section>';
+}
+
+// ---- admin (private = host, shared = console) ----
+function adminHTML(shared) {
   const g = game, base = location.href.split('#')[0];
   const link = v => base + '#/' + v + '/' + g.code;
   const linkRow = (v, label) => `<div class="linkrow"><span>${label}</span><code>${esc(link(v))}</code><button class="btn sm" data-act="copy" data-url="${esc(link(v))}">Copy</button></div>`;
-  const links = `${linkRow('p1', esc(PN('p1')))}${linkRow('p2', esc(PN('p2')))}${linkRow('screen', 'Big screen')}`;
-  let h = `<header class="top"><div><div class="muted small">HOST CONSOLE</div><h1>Game <span class="code">${esc(g.code)}</span></h1></div>
-    <span class="pill ${g.phase}">${g.phase === 'setup' ? 'Ship placement' : g.phase === 'battle' ? 'Battle · Q' + g.q.n : 'Game over'}</span></header>`;
+  let links = `${linkRow('p1', esc(PN('p1')))}${linkRow('p2', esc(PN('p2')))}${linkRow('screen', 'Big screen')}`;
+  if (!shared) links += linkRow('console', 'Shared admin');
+  let h = `<header class="top"><div><div class="muted small">${shared ? 'SHARED ADMIN SCREEN' : 'PRIVATE ADMIN · keep this one to yourself'}</div><h1>Game <span class="code">${esc(g.code)}</span></h1></div>
+    <span class="pill ${g.phase}">${g.phase === 'setup' ? 'Ship placement' : g.phase === 'battle' ? 'Battle' : 'Game over'}</span></header>`;
+  if (!shared) h += `<div class="note">This screen shows both fleets and the answers. To screen-share during the game, open the <a href="${esc(link('console'))}" target="_blank" rel="noopener">shared admin screen</a> instead. It has the same controls, without ship locations or answers.</div>`;
   h += winnerBanner(null);
 
   if (g.phase === 'setup') {
     const opts = Object.keys(TB_PRESETS).map(k => `<option value="${k}" ${k === g.preset ? 'selected' : ''}>${TB_PRESETS[k].label}</option>`).join('');
     const st = p => g.players[p].ready ? '<span class="ok">✅ Fleet locked</span>' : '<span class="muted">Placing ships…</span>';
+    const both = g.players.p1.ready && g.players.p2.ready;
     h += `<section class="card"><h2>1 · Send players their links</h2><p class="muted small">Or have them open this site and enter code <b>${esc(g.code)}</b>.</p>${links}</section>
       <section class="card"><h2>2 · Players & board</h2>
         <div class="two"><label>Player 1 ${st('p1')}<input id="hn-p1" value="${esc(PN('p1'))}" maxlength="20"></label>
         <label>Player 2 ${st('p2')}<input id="hn-p2" value="${esc(PN('p2'))}" maxlength="20"></label></div>
         <div class="row"><button class="btn sm" data-act="saveNames">Save names</button></div>
         <label>Board<select id="presetHost">${opts}</select></label>
-        <p class="muted small">Changing the board size clears any ships already placed.</p></section>
+        <p class="muted small">Each player starts with 1 radar scan. Changing the board size clears any ships already placed.</p></section>
       <section class="card"><h2>3 · Start</h2>
-        <button class="btn primary wide" data-act="start" ${g.players.p1.ready && g.players.p2.ready ? '' : 'disabled'}>⚓ Start the battle</button>
-        <p class="muted small center">${g.players.p1.ready && g.players.p2.ready ? 'Both fleets are ready.' : 'Waiting for both players to lock in their fleets.'}</p></section>`;
+        <label>Who goes first?<select id="firstSel"><option value="random">🪙 Coin flip</option><option value="p1">${esc(PN('p1'))}</option><option value="p2">${esc(PN('p2'))}</option></select></label>
+        <button class="btn primary wide" data-act="start" ${both ? '' : 'disabled'}>⚓ Start the battle</button>
+        <p class="muted small center">${both ? 'Both fleets are ready.' : 'Waiting for both players to lock in their fleets.'}</p></section>`;
   } else {
+    h += turnHTML(shared ? 'console' : 'host');
     const card = p => {
       const pl = g.players[p];
-      return `<div class="pcard"><div class="pname">${esc(pl.name)} <span class="muted small">${pl.correct} correct</span></div>${statChips(pl, true)}
+      return `<div class="pcard ${g.turn && g.turn.player === p && g.phase === 'battle' ? 'active' : ''}"><div class="pname">${esc(pl.name)} <span class="muted small">${pl.correct}/${pl.asked || 0} correct</span></div>${statChips(pl, true)}
         <div class="bonus">
           <button class="btn sm" data-act="award" data-p="${p}" data-f="ammo" data-d="1">+1 🎯</button>
-          <button class="btn sm" data-act="award" data-p="${p}" data-f="ammo" data-d="3">+3 🎯</button>
           <button class="btn sm ghost" data-act="award" data-p="${p}" data-f="ammo" data-d="-1">−1 🎯</button>
-          <button class="btn sm" data-act="award" data-p="${p}" data-f="radar" data-d="1">+📡 Radar</button>
-          <button class="btn sm" data-act="award" data-p="${p}" data-f="relocate" data-d="1">+🔧 Relocate</button>
+          <button class="btn sm" data-act="award" data-p="${p}" data-f="radar" data-d="1">+1 📡</button>
+          <button class="btn sm ghost" data-act="award" data-p="${p}" data-f="radar" data-d="-1">−1 📡</button>
         </div></div>`;
     };
-    if (g.phase === 'battle') {
-      h += `<section class="card qcard"><h2>Question ${g.q.n}</h2>
-        <textarea id="qtext" rows="2" placeholder="Optional: type the question to show it on the big screen">${esc(g.q.text)}</textarea>
-        <div class="row between"><label class="check"><input type="checkbox" id="qhard" ${g.q.hard ? 'checked' : ''}> Hard question (3 shots)</label>
-          <button class="btn sm ghost" data-act="setQ">Show on screen</button></div>
-        <div class="results">
-          <button class="btn good" data-act="round" data-res="p1">✓ ${esc(PN('p1'))}</button>
-          <button class="btn good" data-act="round" data-res="p2">✓ ${esc(PN('p2'))}</button>
-          <button class="btn good" data-act="round" data-res="both">✓ Both</button>
-          <button class="btn ghost" data-act="round" data-res="none">✗ Neither</button>
-        </div></section>`;
-    }
-    h += `<section class="card"><h2>Missions & bonuses</h2><p class="muted small">Hand out extra shots, radar scans (counts ship squares in a 3×3 area), or a relocation (move one ship that hasn't sunk).</p>
+    h += `<section class="card"><h2>Scoreboard & bonuses</h2><p class="muted small">Torpedoes can only be fired during that player's turn.</p>
       <div class="pcards">${card('p1')}${card('p2')}</div></section>`;
   }
 
-  h += `<section class="card"><h2>Host view <span class="muted small">(only you see both fleets)</span></h2><div class="boards">
-    <div><h3 class="center">${esc(PN('p1'))}'s fleet</h3>${gridHTML(g.size, fleetCellFn(g.players.p1, g.players.p2.shots))}</div>
-    <div><h3 class="center">${esc(PN('p2'))}'s fleet</h3>${gridHTML(g.size, fleetCellFn(g.players.p2, g.players.p1.shots))}</div></div></section>`;
+  if (shared) {
+    if (g.phase !== 'setup') h += `<section class="card"><h2>Battle map</h2><div class="boards">
+      <div><h3 class="center">${esc(PN('p1'))}'s shots</h3>${gridHTML(g.size, targetCellFn(g.players.p1, g.players.p2, true))}</div>
+      <div><h3 class="center">${esc(PN('p2'))}'s shots</h3>${gridHTML(g.size, targetCellFn(g.players.p2, g.players.p1, true))}</div></div></section>`;
+  } else {
+    h += `<section class="card"><h2>Both fleets <span class="muted small">(private)</span></h2><div class="boards">
+      <div><h3 class="center">${esc(PN('p1'))}'s fleet</h3>${gridHTML(g.size, fleetCellFn(g.players.p1, g.players.p2.shots))}</div>
+      <div><h3 class="center">${esc(PN('p2'))}'s fleet</h3>${gridHTML(g.size, fleetCellFn(g.players.p2, g.players.p1.shots))}</div></div></section>`;
+  }
   h += logHTML(10);
   if (g.phase !== 'setup') h += `<details class="card"><summary>Player links</summary>${links}</details>`;
   h += `<div class="center foot"><button class="btn ${ui.confirmReset ? 'danger' : 'ghost'}" data-act="reset">${ui.confirmReset ? 'Tap again to start a rematch' : '↺ Rematch / reset game'}</button></div>`;
@@ -665,46 +908,44 @@ function playerHTML() {
 
   // battle / over
   h += winnerBanner(P);
-  h += `<section class="card status">${statChips(me, false)}<div class="muted small">${esc(op.name)}: ${op.shipsLeft}/${op.shipsTotal} ships afloat · 🎯 ${op.ammo}</div></section>`;
-  if (g.phase === 'battle') {
-    if (g.q.text) h += `<section class="card q"><div class="muted small">QUESTION ${g.q.n}${g.q.hard ? ' · HARD (3 shots)' : ''}</div><div>${esc(g.q.text)}</div></section>`;
-    const tabs = (me.radar || me.relocate) ? `<div class="tabsrow">
-      <button class="tab ${ui.mode === 'fire' ? 'on' : ''}" data-act="mode" data-m="fire">🎯 Fire</button>
-      ${me.radar ? `<button class="tab ${ui.mode === 'radar' ? 'on' : ''}" data-act="mode" data-m="radar">📡 Radar (${me.radar})</button>` : ''}
-      ${me.relocate ? `<button class="tab ${ui.mode === 'move' ? 'on' : ''}" data-act="mode" data-m="move">🔧 Relocate (${me.relocate})</button>` : ''}</div>` : '';
-    h += tabs;
+  const t = g.turn, mine = g.phase === 'battle' && t && t.player === P;
+  h += `<section class="card status">${statChips(me, false)}<div class="muted small">${esc(op.name)}: ${op.shipsLeft}/${op.shipsTotal} ships afloat</div></section>`;
+  let canTarget = false;
+  if (g.phase === 'battle' && t) {
+    if (!mine) {
+      const what = t.step === 'pick' ? 'is choosing a question' : t.step === 'question' ? 'is answering a ' + t.level + '-torpedo question' : 'is firing';
+      h += `<section class="card turn waiting"><div class="turnhead"><span class="who">${esc(op.name)}'s turn</span></div><p class="muted">${esc(op.name)} ${what}. You're up next.</p>
+        ${t.step !== 'pick' ? `<div class="qtext small-q">${esc(t.question)}</div>` : ''}</section>`;
+    } else if (t.step === 'pick') {
+      h += `<section class="card turn mine"><div class="turnhead"><span class="who">🔔 Your turn!</span></div><p>Choose your question. Get it right to load that many torpedoes.</p>
+        <div class="levels">${[1, 2, 3].map(l => `<button class="btn lvlbtn l${l}" data-act="pick" data-l="${l}"><b>${LEVEL_INFO[l].icon}</b><span>${l} torpedo${l > 1 ? 'es' : ''}</span><small>${LEVEL_INFO[l].name} · ${LEVEL_INFO[l].desc}</small></button>`).join('')}</div></section>`;
+    } else if (t.step === 'question') {
+      h += `<section class="card turn mine"><div class="turnhead"><span class="who">🔔 Your question</span></div>${levelTag(t.level)}
+        <div class="qtext">${esc(t.question)}</div><p class="muted center">Say your answer out loud. The host will mark it.</p></section>`;
+    } else {
+      canTarget = true;
+      if (ui.mode === 'radar' && me.radar < 1) ui.mode = 'fire';
+      const res = `<div class="verdict ${t.correct ? 'ok' : 'no'}">${t.correct ? '✓ Correct! ' + torps(t.level) + ' loaded.' : '✗ Not quite.'} Answer: <b>${esc(t.answer)}</b></div>`;
+      const tabs = me.radar ? `<div class="tabsrow"><button class="tab ${ui.mode === 'fire' ? 'on' : ''}" data-act="mode" data-m="fire">🎯 Torpedo (${me.ammo})</button>
+        <button class="tab ${ui.mode === 'radar' ? 'on' : ''}" data-act="mode" data-m="radar">📡 Radar (${me.radar})</button></div>` : '';
+      let tip;
+      if (me.ammo) tip = `Fire your ${torps(me.ammo)}${me.radar ? ', and use radar if you like' : ''}. Then end your turn.`;
+      else tip = me.radar ? 'Use your radar now if you want, or end your turn.' : 'All done. End your turn.';
+      h += `<section class="card turn mine"><div class="turnhead"><span class="who">🔔 Your turn</span></div>${res}<p class="small">${tip}</p>${tabs}</section>`;
+    }
   }
 
-  if (g.phase === 'battle' && ui.mode === 'move') {
-    const movable = me.ships.map((s, i) => s.sunk ? '' : `<button class="ship-btn ${ui.moveShip === i ? 'on' : ''}" data-act="moveShip" data-i="${i}">
-        <span class="segs">${'<i></i>'.repeat(s.len)}</span>${esc(s.name)}${s.hits.length ? ' (damaged)' : ''}</button>`).join('');
-    let preview = null, bad = false;
-    if (ui.moveShip != null && ui.movePos) {
-      preview = lineCells(ui.movePos[0], ui.movePos[1], me.ships[ui.moveShip].len, ui.moveVert, g.size);
-      bad = overlaps(preview, me.ships.map(s => s.cells), ui.moveShip);
-    }
-    const pv = {};
-    if (preview) preview.forEach(c => { pv[tbKey(c[0], c[1])] = 1; });
-    const moving = {};
-    if (ui.moveShip != null) me.ships[ui.moveShip].cells.forEach(c => { moving[tbKey(c[0], c[1])] = 1; });
-    h += `<section class="card"><h2>Relocate a ship</h2><p class="muted small">Pick a ship, then tap where it should go. Its damage moves with it, and ${esc(op.name)}'s old hit markers become stale.</p>
-      <div class="dock">${movable}</div>
-      <div class="row"><button class="btn sm" data-act="moveRotate">↻ ${ui.moveVert ? 'Vertical' : 'Horizontal'}</button></div>
-      ${gridHTML(g.size, fleetCellFn(me, op.shots, (r, c) => { const k = tbKey(r, c); return pv[k] ? (bad ? 'pv bad' : 'pv') : moving[k] ? 'moving' : ''; }), 'move')}
-      <button class="btn primary wide" data-act="confirmMove" ${preview && !bad ? '' : 'disabled'}>Confirm move</button></section>`;
-  } else {
-    const sel = ui.sel;
-    const isSel = (r, c) => sel && ((ui.mode === 'radar') ? Math.abs(r - sel[0]) <= 1 && Math.abs(c - sel[1]) <= 1 : (r === sel[0] && c === sel[1]));
-    let actionBtn = '';
-    if (g.phase === 'battle') {
-      if (ui.mode === 'radar') actionBtn = `<button class="btn primary wide big" data-act="doRadar" ${sel ? '' : 'disabled'}>${sel ? '📡 Scan around ' + tbLabel(sel[0], sel[1]) : 'Tap the center of the area to scan'}</button>`;
-      else if (me.ammo > 0) actionBtn = `<button class="btn fire wide big" data-act="fire" ${sel ? '' : 'disabled'}>${sel ? '🔥 FIRE at ' + tbLabel(sel[0], sel[1]) : 'Tap a square to aim (' + me.ammo + ' shot' + (me.ammo === 1 ? '' : 's') + ' ready)'}</button>`;
-      else actionBtn = `<div class="wait">No shots loaded. Answer the next question to earn some!</div>`;
-    }
-    h += `<section class="card"><h2>Enemy waters <span class="muted small">(${esc(op.name)})</span></h2>
-      ${gridHTML(g.size, targetCellFn(me, op, true, isSel), g.phase === 'battle' ? 'enemy' : null, 'target')}
-      ${actionBtn}</section>`;
+  const sel = ui.sel;
+  const isSel = (r, c) => sel && (ui.mode === 'radar' ? Math.abs(r - sel[0]) <= 1 && Math.abs(c - sel[1]) <= 1 : (r === sel[0] && c === sel[1]));
+  let actionBtn = '';
+  if (canTarget) {
+    if (ui.mode === 'radar') actionBtn = `<button class="btn primary wide big" data-act="doRadar" ${sel ? '' : 'disabled'}>${sel ? '📡 Scan around ' + tbLabel(sel[0], sel[1]) : 'Tap the center of the 3×3 area to scan'}</button>`;
+    else if (me.ammo > 0) actionBtn = `<button class="btn fire wide big" data-act="fire" ${sel ? '' : 'disabled'}>${sel ? '🔥 FIRE at ' + tbLabel(sel[0], sel[1]) : 'Tap a square to aim (' + torps(me.ammo) + ' loaded)'}</button>`;
+    actionBtn += `<button class="btn ${me.ammo ? 'ghost' : 'primary'} wide" data-act="endTurn" ${me.ammo ? 'disabled' : ''}>${me.ammo ? 'Fire all torpedoes to end your turn' : 'End my turn →'}</button>`;
   }
+  h += `<section class="card"><h2>Enemy waters <span class="muted small">(${esc(op.name)})</span></h2>
+    ${gridHTML(g.size, targetCellFn(me, op, true, canTarget ? isSel : null), canTarget ? 'enemy' : null, 'target')}
+    ${actionBtn}<p class="muted small center">📡 Radar counts undamaged ship squares in a 3×3 area.</p></section>`;
   h += `<section class="card"><h2>Your fleet</h2>${gridHTML(g.size, fleetCellFn(me, op.shots))}</section>`;
   h += logHTML(6);
   return h;
@@ -715,14 +956,15 @@ function screenHTML() {
   const g = game;
   const side = p => {
     const me = g.players[p], op = g.players[tbOther(p)];
-    return `<div class="sside"><h2>${esc(me.name)}</h2>${statChips(me, false)}
-      ${gridHTML(g.size, targetCellFn(me, op, false))}
+    const active = g.phase === 'battle' && g.turn && g.turn.player === p;
+    return `<div class="sside ${active ? 'active' : ''}"><h2>${active ? '▶ ' : ''}${esc(me.name)}</h2>${statChips(me, false)}
+      ${gridHTML(g.size, targetCellFn(me, op, true))}
       <div class="muted center">Shooting at ${esc(op.name)} · ${op.shipsLeft}/${op.shipsTotal} enemy ships afloat</div></div>`;
   };
   let h = `<header class="stitle"><h1>⚓ Trivia Battleship</h1><span class="muted">Game ${esc(g.code)}</span></header>`;
   h += winnerBanner(null);
   if (g.phase === 'setup') h += `<div class="card center big-q">Captains are placing their fleets…<div class="muted">${esc(PN('p1'))}: ${g.players.p1.ready ? '✅ ready' : 'placing'} · ${esc(PN('p2'))}: ${g.players.p2.ready ? '✅ ready' : 'placing'}</div></div>`;
-  else if (g.phase === 'battle') h += `<div class="card big-q"><div class="muted small">QUESTION ${g.q.n}${g.q.hard ? ' · <span class="hard">HARD · 3 SHOTS</span>' : ''}</div><div>${g.q.text ? esc(g.q.text) : '<span class="muted">Listen up…</span>'}</div></div>`;
+  else h += `<div class="screen-turn">${turnHTML('screen')}</div>`;
   h += `<div class="boards screen">${side('p1')}${side('p2')}</div>`;
   const last = g.log.slice(-4).reverse().map(l => `<li class="${l.kind}">${esc(l.msg)}</li>`).join('');
   h += `<ul class="log big">${last}</ul>`;
@@ -768,13 +1010,12 @@ document.addEventListener('click', e => {
       return;
     }
     case 'myName': { const v = $('#myname').value.trim(); if (v) act({ type: 'setName', name: v }); return; }
-    case 'start': act({ type: 'start' }); return;
-    case 'setQ': act({ type: 'setQ', text: $('#qtext').value, hard: $('#qhard').checked }); return;
-    case 'round': {
-      const hard = $('#qhard').checked;
-      act({ type: 'round', result: d.res, hard });
-      return;
-    }
+    case 'start': act({ type: 'start', first: $('#firstSel').value }); return;
+    case 'pick': if (!busy) act({ type: 'pickLevel', level: Number(d.l) }); return;
+    case 'reroll': if (!busy) act({ type: 'pickLevel', level: game.turn.level }); return;
+    case 'judge': if (!busy) act({ type: 'judge', correct: d.v === '1' }); return;
+    case 'forceEnd': if (!busy) act({ type: 'endTurn', force: true }); return;
+    case 'endTurn': if (!busy) act({ type: 'endTurn' }); return;
     case 'award': act({ type: 'award', player: d.p, [d.f]: Number(d.d) }); return;
     case 'reset':
       if (!ui.confirmReset) { ui.confirmReset = true; render(); setTimeout(() => { if (ui.confirmReset) { ui.confirmReset = false; render(); } }, 4000); return; }
@@ -793,19 +1034,9 @@ document.addEventListener('click', e => {
     }
 
     // battle
-    case 'mode': ui.mode = d.m; ui.sel = null; ui.moveShip = null; ui.movePos = null; render(); return;
-    case 'fire': if (ui.sel) { const [r, c] = ui.sel; ui.sel = null; act({ type: 'fire', r, c }); } return;
-    case 'doRadar': if (ui.sel) { const [r, c] = ui.sel; ui.sel = null; act({ type: 'radar', r, c }); } return;
-    case 'moveShip': ui.moveShip = Number(d.i); ui.movePos = null; ui.moveVert = game.players[route.view].ships[ui.moveShip].cells.length > 1 && game.players[route.view].ships[ui.moveShip].cells[0][1] === game.players[route.view].ships[ui.moveShip].cells[1][1]; render(); return;
-    case 'moveRotate': ui.moveVert = !ui.moveVert; render(); return;
-    case 'confirmMove': {
-      const sh = game.players[route.view].ships[ui.moveShip];
-      const cells = lineCells(ui.movePos[0], ui.movePos[1], sh.len, ui.moveVert, game.size);
-      const idx = ui.moveShip;
-      ui.mode = 'fire'; ui.moveShip = null; ui.movePos = null;
-      act({ type: 'relocate', ship: idx, cells });
-      return;
-    }
+    case 'mode': ui.mode = d.m; ui.sel = null; render(); return;
+    case 'fire': if (ui.sel && !busy) { const [r, c] = ui.sel; ui.sel = null; act({ type: 'fire', r, c }); } return;
+    case 'doRadar': if (ui.sel && !busy) { const [r, c] = ui.sel; ui.sel = null; ui.mode = 'fire'; act({ type: 'radar', r, c }); } return;
 
     case 'cell': {
       const r = Number(d.r), c = Number(d.c), grid = d.grid;
@@ -825,14 +1056,10 @@ document.addEventListener('click', e => {
         const me = game.players[route.view];
         if (ui.mode === 'fire') {
           if (me.shots[tbKey(r, c)]) { toast('Already fired at ' + tbLabel(r, c) + '.', 'err'); return; }
-          if (me.ammo < 1) { toast('No shots yet — answer a question!', 'err'); return; }
+          if (me.ammo < 1) { toast(me.radar ? 'No torpedoes loaded. Switch to Radar or end your turn.' : 'No torpedoes loaded.', 'err'); return; }
         }
         ui.sel = ui.sel && ui.sel[0] === r && ui.sel[1] === c ? null : [r, c];
         render(); return;
-      }
-      if (grid === 'move') {
-        if (ui.moveShip == null) { toast('Pick which ship to move first.', 'err'); return; }
-        ui.movePos = [r, c]; render(); return;
       }
     }
   }
