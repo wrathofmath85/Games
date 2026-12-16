@@ -813,7 +813,7 @@ function turnHTML(mode) {
     h += `${levelTag(t.level)}<div class="qtext small-q">${esc(t.question)}</div>
       <div class="verdict ${t.correct ? 'ok' : 'no'}">${t.correct ? '✓ Correct!' : '✗ Wrong.'} Answer: <b>${esc(t.answer)}</b></div>
       <p>${cur.ammo ? `${esc(cur.name)} has <b>${torps(cur.ammo)}</b> to fire` : `${esc(cur.name)} has no torpedoes left`}${cur.radar ? ` and ${cur.radar} radar scan${cur.radar > 1 ? 's' : ''}` : ''}. They fire from their phone, then end their turn.</p>`;
-    if (btns) h += `<button class="btn ${cur.ammo ? 'ghost' : 'primary'} wide" data-act="forceEnd">${cur.ammo ? `Skip ahead (forfeits ${torps(cur.ammo)} this turn) → ` : 'End turn → '}${esc(g.players[tbOther(P)].name)}</button>`;
+    if (btns) h += `<button class="btn ${cur.ammo ? 'ghost' : 'primary'} wide" data-act="forceEnd">${cur.ammo ? `Skip ahead (${torps(cur.ammo)} carry over) → ` : 'End turn → '}${esc(g.players[tbOther(P)].name)}</button>`;
   }
   return h + '</section>';
 }
