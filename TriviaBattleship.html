@@ -464,10 +464,12 @@ function tbLog(s, msg, kind, who) {
 function tbPickQuestion(bank, level, used) {
   var all = bank.filter(function (x) { return Number(x.level) === Number(level); });
   if (!all.length) tbErr('No level ' + level + ' questions in the question bank.');
+  // 1st choice: never asked in any game. 2nd: not asked this game, oldest first. Last resort: anything.
   var fresh = all.filter(function (x) { return (used || []).indexOf(String(x.id)) < 0; });
-  var pool = fresh.length ? fresh : all;
+  var never = fresh.filter(function (x) { return !x.asked; });
+  var pool = never.length ? never : fresh.length ? fresh.slice().sort(function (a, b) { return a.asked - b.asked; }).slice(0, 5) : all;
   var pick = pool[Math.floor(Math.random() * pool.length)];
-  return { id: String(pick.id), text: String(pick.q), answer: String(pick.a) };
+  return { id: String(pick.id), text: String(pick.q), answer: String(pick.a), row: pick.row };
 }
 function tbBankFromDefaults() {
   return TB_DEFAULT_QUESTIONS.map(function (x, i) { return { id: 'Q' + (i + 1), level: x[0], q: x[1], a: x[2] }; });
